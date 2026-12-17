@@ -1,0 +1,14 @@
+{
+  "name": "br-esports-manager",
+  "version": "0.7.0",
+  "private": true,
+  "description": "Mobile-first battle royale esports manager: 20-squad live sim, ALGS-style bracket, 4-region full season.",
+  "scripts": {
+    "start": "npx --yes serve . -l 5173",
+    "test": "node tests/run.js season && node tests/run.js bracket",
+    "test:season": "node tests/run.js season",
+    "test:bracket": "node tests/run.js bracket",
+    "vendor": "node scripts/vendor.js"
+  },
+  "devDependencies": { "react": "18.3.1", "react-dom": "18.3.1", "htm": "3.1.1" }
+}
