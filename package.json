@@ -1,14 +1,35 @@
 {
-  "name": "br-esports-manager",
-  "version": "0.7.0",
+  "name": "hotdrop-esports-manager",
+  "version": "1.3.0",
   "private": true,
-  "description": "Mobile-first battle royale esports manager: 20-squad live sim, ALGS-style bracket, 4-region full season.",
+  "description": "HOTDROP — Mobile-first pro battle royale esports manager: 20-squad live sim, ALGS-style bracket, 4-region full season.",
   "scripts": {
     "start": "npx --yes serve . -l 5173",
-    "test": "node tests/run.js season && node tests/run.js bracket",
+    "test": "node tests/run.js season && node tests/run.js bracket && node tests/run.js v071 && node tests/run.js v08_c1 && node tests/run.js v08_c2 && node tests/run.js v08_c3 && node tests/run.js v08_c4 && node tests/run.js v09_morale && node tests/run.js v09_rookies && node tests/run.js v10_features && node tests/run.js v11_features && node tests/run.js v12_hotdrop && node tests/run.js v13_c1 && node tests/run.js v13_all && node tests/run.js v13_opt && node tests/run.js v14_c1 && node tests/run.js v14_alpha && node tests/run.js v14_prealpha && node tests/run.js v14_replay",
     "test:season": "node tests/run.js season",
     "test:bracket": "node tests/run.js bracket",
-    "vendor": "node scripts/vendor.js"
+    "vendor": "node scripts/vendor.js",
+    "test:v071": "node tests/run.js v071",
+    "test:v08_c1": "node tests/run.js v08_c1",
+    "test:v08_c2": "node tests/run.js v08_c2",
+    "test:v08_c3": "node tests/run.js v08_c3",
+    "test:v08_c4": "node tests/run.js v08_c4",
+    "test:v09_morale": "node tests/run.js v09_morale",
+    "test:v09_rookies": "node tests/run.js v09_rookies",
+    "test:v10_features": "node tests/run.js v10_features",
+    "test:v11_features": "node tests/run.js v11_features",
+    "test:v12_hotdrop": "node tests/run.js v12_hotdrop",
+    "test:v13_c1": "node tests/run.js v13_c1",
+    "test:v13_all": "node tests/run.js v13_all",
+    "test:v13_opt": "node tests/run.js v13_opt",
+    "test:v14_c1": "node tests/run.js v14_c1",
+    "test:v14_alpha": "node tests/run.js v14_alpha",
+    "test:v14_prealpha": "node tests/run.js v14_prealpha",
+    "test:v14_replay": "node tests/run.js v14_replay"
   },
-  "devDependencies": { "react": "18.3.1", "react-dom": "18.3.1", "htm": "3.1.1" }
+  "devDependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "htm": "3.1.1"
+  }
 }

@@ -23,7 +23,7 @@ ok("40 unique Grand Championship qualifiers across NA/EU/KR/CN; each team from i
 ok("GC groups: 20 + 20 covering exactly those 40",R1.gcQ.A.length==20&&R1.gcQ.B.length==20&&uniq([...R1.gcQ.A,...R1.gcQ.B])&&all40.every(n=>[...R1.gcQ.A,...R1.gcQ.B].includes(n)));
 const B=R1.B,fin=Object.values(B.fin).sort((a,b)=>a-b);
 ok("GC completed through Match Point Finals: champion "+B.champ+", overall ranks 1..40",B.done&&fin.length==40&&fin.every((v,i)=>v==i+1)&&B.fin[B.champ]==1);
-console.log(`our season: Split1 #${SS.sp.s1||"-"}, Split2 #${SS.sp.s2||"-"}, LCQ winner ${SS.lcqW}, qualified for GC: ${SS.qual}, GC rank #${SS.rank}, season prize +$${SS.sprize}k, bank ${R1.bank0}->${ORG.bank}`);
+console.log(`our season: Split1 #${SS.sp.s1||"-"}, Split2 #${SS.sp.s2||"-"}, LCQ winner ${SS.lcqW}, qualified for GC: ${SS.qual}, GC rank ${SS.rank?"#"+SS.rank:"DNQ"}, season prize +$${SS.sprize}k, bank ${R1.bank0}->${ORG.bank}`);
 ok("season ended cleanly: SE.done, rank, prize paid, career recorded",SE.done&&SS.fin&&SE.rank==SS.rank&&SE.prize==SS.sprize&&ORG.bank==R1.bank0+SS.sprize&&ORG.career.splits==1);
 const was=ORG.season;ORG.season++;seriesReset();const S2=SE.ss;
 ok("Off-season -> Season 2 Split 1: phase s1, season "+ORG.season+", points/bids cleared, still 120 orgs",ORG.season==was+1&&S2.phase=="s1"&&S2.rsp[ORG.name]===undefined&&S2.teams.NA.every(n=>!S2.rsp[n])&&S2.auto.NA.length==0&&REGS.filter(r=>r!="NA").every(r=>S2.auto[r].length==1)&&SE.br.stage=="sq"&&SE.br.LB.every(l=>l.names.length==15));
@@ -37,5 +37,5 @@ let L=null,LS=null;for(let sd=30;sd<90&&!L;sd++){const r=season(sd,[2,8,14]);if(
 console.log("\nLIVE LCQ PATH: phases "+(L?L.phases.filter(p=>p.startsWith("lcq")).join(" > "):"none found"));
 ok("we were in the LCQ pool and played it live (20-team bracket: groups 10+10, h=5)",!!L&&LS.lcqPool.NA.includes(ORG.name));
 ok("LCQ champion became Auto-Bid #3 for NA ("+LS.lcqW+"), 10 NA bids total",LS.auto.NA.length==3&&LS.auto.NA[2]==LS.lcqW&&[...LS.auto.NA,...LS.pbid.NA].length==10&&uniq([...LS.auto.NA,...LS.pbid.NA]));
-console.log("LCQ result: champion "+LS.lcqW+(LS.lcqW==ORG.name?" (US)":"")+"; we qualified for GC: "+LS.qual+", GC rank #"+LS.rank+", prize +$"+LS.sprize+"k; live games "+L.n);
+console.log("LCQ result: champion "+LS.lcqW+(LS.lcqW==ORG.name?" (US)":"")+"; we qualified for GC: "+LS.qual+", GC rank "+(LS.rank?"#"+LS.rank:"DNQ")+", prize +$"+LS.sprize+"k; live games "+L.n);
 console.log(fails?"FAILURES: "+fails:"ALL CHECKS PASSED");

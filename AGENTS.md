@@ -1,4 +1,4 @@
-# AGENTS.md — Battle Royale Esports Manager (v0.7)
+# AGENTS.md — Battle Royale Esports Manager (v0.7.1)
 
 Handoff file for coding agents (Google Antigravity or any other). Read this first. The project is a **mobile-first, single-page browser game**: you coach a 3-player battle-royale squad, set a pre-match plan, then watch a hands-off 20-squad simulation on a 2D minimap. It grows into a 4-region, 120-org Full Season ending in a 40-team ALGS-style Grand Championship.
 
@@ -33,10 +33,10 @@ Everything runs client-side. There is no backend and no build step.
 - **Full Season** (`ORG.mode === "season"`, the only mode selectable for new games):
   - Split 1: Qualifiers (30 regional orgs, two 15-squad lobbies, 3 games; Top 20 advance, #21-30 out) then Regional Finals (20 squads, 4 games, points reset to 0). #1 = Auto-Bid. Everyone earns Season Pts (RSP table).
   - Split 2: same. If the Split 1 champ wins again the bid passes to the next-best team. Season Pts accumulate.
-  - Regional LCQ: Top 7 by Season Pts (excluding Auto-Bids) are already qualified; the next 20 teams play a 20-team ALGS double-elim bracket (groups 10+10) ending in Match Point Finals. Winner = Auto-Bid #3. Final 10 regional bids = 3 Auto + 7 Points.
+  - Regional LCQ: Top 7 by Season Pts (excluding Auto-Bids) are already qualified; the next 20 teams play a 20-team ALGS double-elim bracket (groups 10+10) ending in a fixed 6-game points final (`FINL`, NO Match Point). Winner = Auto-Bid #3. Final 10 regional bids = 3 Auto + 7 Points.
   - World Grand Championship: 40 qualifiers (10 per region) -> Group Stage (2 groups of 20, 4 games; top 10 of each group -> Winners Bracket, bottom 10 -> Losers R1) -> Winners Bracket and Losers R1 (20 teams each, 3 games) -> Losers R2 (WB #11-20 + LR1 top 10, 3 games) -> Grand Finals (WB top 10 with advance points + LR2 top 10).
   - Off-Season: season prize, player growth, facilities, transfers, then Season N+1 Split 1.
-- **Match Point (Grand Finals/LCQ finals ONLY):** a squad with 60+ Finals Pts at the START of a game holds [MP]; winning that game crowns it champion. Crossing 60 in the game you win does NOT crown you. 8-game cap falls back to points leader.
+- **Match Point (World Grand Championship Grand Finals ONLY** — `mpOn(B)`: kind `gc`, plus the legacy standalone `algs` bracket; never splits or the LCQ)**:** a squad with 60+ Finals Pts at the START of a game holds [MP]; winning that game crowns it champion. Crossing 60 in the game you win does NOT crown you. 8-game cap falls back to points leader.
 - **Zero-reset rule:** every bracket stage starts every squad at 0 points; only Grand Finals starts with Winners advance points (+10,8,7,6,5,4,3,2,1,1). Table shows "Stage/Finals Pts" and a separate "All-Stage" cumulative column.
 
 **Win/loss:** a match ends when one squad is left (our placement is what matters). A season "win" = World Champion (+$40k tier prize). Elimination at any stage jumps straight to Off-Season after the rest of the bracket is simulated off-screen so overall rank/prize are exact.
@@ -71,6 +71,7 @@ tests/run.js                `node tests/run.js <case>`: concatenates stubs + src
 tests/stubs.js              Browser/React stubs, seeded RNG (setSeed), localStorage stub
 tests/cases/season.case.js  Full 4-region season: splits, LCQ, 40-team GC, Season 2, live-LCQ path
 tests/cases/bracket.case.js 24 ALGS bracket series: stage composition, zero-reset points, Match Point rules
+tests/cases/v071.case.js    v0.7.1 hardening: LCQ no-MP finals, GC MP, labels, saves v3, safeName, simB flag
 scripts/vendor.js           Optional offline vendoring of React/ReactDOM/htm
 package.json                scripts + pinned dev deps for vendoring
 docs/VERSION_HISTORY.md     Every spec the user gave, version by version (the "prompt list")
@@ -90,19 +91,19 @@ No image/audio/font assets exist. The "art" is the canvas drawing code (`draw`) 
 | Draft | `selFrom, newPrep, autoFill, lockRoster` |
 | Champions | `CH` (12), `SIG` (signature map), `PK/ABF/CDT` tuning, `deriveComp, sgm, autoPick, bsum, tally, useAb` |
 | Series/bracket engine | `SE` (global series state), `seriesReset, standings, prize, SN, ADV, cmpR, rankOf, mkLb, ourLb, mkBracket(A,B,h), simLobby, addG, brGameLb, brResolve, brRun, brGame, brLabel, nxt, brTag, rowsOf, seedRows, brHud, brBanner` |
-| Season engine | `REGS, RSP, PH, worldTeams, mkSeason, blank, mkSplit, mkLcq, simB, ssRecord, ssBuild, ssPhaseDone, phaseTag, seasonHud, bidsView` |
+| Season engine | `REGS, RSP, PH, safeName, worldTeams, mkSeason, blank, mkSplit, mkLcq, simB, ssRecord, ssBuild, ssPhaseDone, phaseTag, seasonHud, bidStatus, bidsView` |
 | Game end | `endGame(g,prep)` — records result, standings, form updates, prize, career, growth |
-| UI | `App` — all React state + screens: menu, slots, setup, draft/off-season, prep, match, bracket, career, report modal, standings modal |
+| UI | `App` (`App0`) — all React state + screens: menu, slots, setup, draft/off-season, prep, match, bracket, career, report modal, standings modal |
 
 ---
 ## 4. State, Data & Logic
 
-### Persisted (localStorage key `brm_v05`)
+### Persisted (localStorage key `brm_v05`, schema `SV=3`)
 ```
-{ v:2, last:<slot index|null>, slots:[ null | Slot, null | Slot, null | Slot ] }
+{ v:3, last:<slot index|null>, slots:[ null | Slot, null | Slot, null | Slot ] }
 Slot = { org:ORG, se:SE, no:<next game number>, prep:[{d,f,ch} x3], phase:"prep"|"off", ts:<ms> }
 ```
-`readSaves()` validates every slot with `okSlot`; corrupt slots are dropped; garbage JSON returns an empty store; unversioned old saves migrate. "Clear Corrupt Cache / Reset All Saves" calls `resetAll()`. Autosave via `persist(phase,no,prep)` after every match, draft lock-in, facility purchase.
+`readSaves()` migrates v2 slots with `migSlot` (clears stuck `se.sw`, stamps `br.kind`, defaults region/season), then validates every slot with `okSlot` + `okSe` (deep shape checks of `se.br` via `okBr` and, for season orgs, `se.ss` via `okSs`); corrupt slots are dropped; garbage JSON returns an empty store; unversioned old saves migrate. "Clear Corrupt Cache / Reset All Saves" calls `resetAll()`. `loadSlot` clears `ORG`/`SE` to defaults (`freshOrg`, `seBlank`) before applying the slot, so nothing leaks between slots. Autosave via `persist(phase,no,prep)` after every match, draft lock-in, facility purchase.
 
 ### ORG (our franchise)
 `{region, season, name, c(accent hex), mode:"season", bank($k), own:[3 FA ids], career:{champs,splits(=seasons),best}, fac:{lab,rec,scout (1-3)}, grow:{[faId]:{aim|iq|com|clu:+n}}}`
@@ -110,9 +111,9 @@ Slot = { org:ORG, se:SE, no:<next game number>, prep:[{d,f,ch} x3], phase:"prep"
 ### SE (current series/season state, module-global, saved)
 `{tbl (our lobby table copy), hist[], mp[], champ, done, rank, prize, pp, gl[], br (current bracket), ss (season), sw (swap flag for off-screen sims)}`
 
-Bracket `br`: `{stage:"sq"|"sf"|"group"|"r1"|"l2"|"final", g, h (half-size: 10 for GC, 5 for LCQ), LB:[{id,names[],tbl{name:{pts,kills,wins,gp}}}], fin{name:overallRank}, mp[], adv{}, wTop[], snap{}, prev, cum{}, path{}, note, champ, done}`
+Bracket `br`: `{kind:"split"|"lcq"|"gc"|"algs" (derive with `bk(B)` for old data), stage:"sq"|"sf"|"group"|"r1"|"l2"|"final", g, h (half-size: 10 for GC, 5 for LCQ), LB:[{id,names[],tbl{name:{pts,kills,wins,gp}}}], fin{name:overallRank}, mp[], adv{}, wTop[], snap{}, prev, cum{}, path{}, note, champ, done}`
 
-Season `ss`: `{region, phase:"s1"|"s2"|"lcq"|"gc"|"done", teams{NA,EU,KR,CN:[30 names]}, rsp{name:SeasonPts}, auto{region:[bids]}, pbid{region:[7]}, lcqPool{region:[20]}, sp{s1,s2: our rank}, fin, rank, champ, sprize, lcqW, qual, gcTeams}`
+Season `ss` (`rank` 0 = did not qualify for the GC): `{region, phase:"s1"|"s2"|"lcq"|"gc"|"done", teams{NA,EU,KR,CN:[30 names]}, rsp{name:SeasonPts}, auto{region:[bids]}, pbid{region:[7]}, lcqPool{region:[20]}, sp{s1,s2: our rank}, fin, rank, champ, sprize, lcqW, qual, gcTeams}`
 
 Prep entry: `{d: drill key|"none", f: form 30-100, ch: champion id|null}`.
 
@@ -143,7 +144,10 @@ Prep entry: `{d: drill key|"none", f: form 30-100, ch: champion id|null}`.
 
 ### Rules that define the tournament engine
 - Bracket sizes scale with `B.h`: Group lobbies `2h`; WB/LR1 `2h`; cuts at `h`; overall ranks: finals `1..2h`, LR2 out `2h+1..3h`, LR1 out `3h+1..4h`.
-- `brRun()` auto-simulates any stage we are not in; after a bracket finishes it calls `ssPhaseDone()` which builds the next season phase (unless `SE.sw` swap-flag is set during off-screen region sims).
+- `brRun()` auto-simulates any stage we are not in; after a bracket finishes it calls `ssPhaseDone()` which builds the next season phase (unless `SE.sw` swap-flag is set during off-screen region sims; `simB` resets it in a `finally`).
+- Stage length: `stN(B)` (= `BRL[stage]`, or `finN(B)` for finals: 8 with Match Point, `FINL`=6 without). Cut lines: `cutAt(B)`. Banner text: `bannerInfo()` (pure, tested). All copy derives sizes from `B.h` / lobby length.
+- Org names pass through `safeName()` so they never collide with the 120 generated orgs or legacy AI names (tables are keyed by name).
+- Heavy synchronous work (endGame -> off-screen brackets/season phase builds, seriesReset) runs through `heavy(fn)` in `App`, which shows a delayed 'Simulating...' overlay.
 - Off-screen lobbies use `simLobby(names)` (all-AI `newMatch` with `field`).
 
 ---
@@ -151,9 +155,9 @@ Prep entry: `{d: drill key|"none", f: form 30-100, ch: champion id|null}`.
 
 - **No mid-match control.** Never let UI change the sim after Lock In.
 - **Keep it single-file-friendly.** `src/game.js` must stay a classic script with top-level `function` declarations. The test harness reassigns function declarations (e.g. `brGameLb`, `ssRecord`, `ssBuild`) to hook behavior. Do not convert them to `const` arrows without updating tests.
-- **Do not break these verified rules** (covered by tests): the exact ALGS flow and cuts; zero-reset stage points; advance points only in Grand Finals; Match Point only in finals stages and never crowning on the threshold-crossing game; Grand Finals composed strictly of WB top 10 + LR2 top 10; 3 Auto + 7 Points bids per region; 40 unique GC qualifiers; unique overall ranks; save schema validation never crashes.
+- **Do not break these verified rules** (covered by tests): the exact ALGS flow and cuts; zero-reset stage points; advance points only in Grand Finals; Match Point only in GC Grand Finals (LCQ finals = fixed points final) and never crowning on the threshold-crossing game; Grand Finals composed strictly of WB top 10 + LR2 top 10; 3 Auto + 7 Points bids per region; 40 unique GC qualifiers; unique overall ranks; save schema validation never crashes.
 - **Names:** no champion/org/POI names may resemble Apex Legends characters or ALGS marks in UI copy ("ALGS" appears only in dev notes, and the mode list; prefer "Circuit Pts"). Terms used: Tier 1-4 armor, Downs, Ring, Circuit Pts, Lineup Archetype / Class Synergy, "Full send".
-- **Mobile layout:** every screen keeps >= 64px (pt-16) top clearance + `env(safe-area-inset-top)`; the Sim Manager Hub (4 tabs: Prep & Map, Live Sim, Bracket, Coach & Career) is sticky below it; use `class=` (htm), not `className`.
+- **Mobile layout:** every screen keeps >= 64px (pt-16) top clearance + `env(safe-area-inset-top)` applied ONCE (per-screen `PT`; `:root` has no safe-area padding), bottom bars add `env(safe-area-inset-bottom)` (`SB`); the Sim Manager Hub (4 tabs: Prep & Map, Live Sim, Bracket, Coach & Career) sticks at inset+64px with a solid backdrop behind the clearance zone; use `class=` (htm), not `className`.
 - **Never store**: no card/ID numbers etc. (N/A here); saves hold only game data.
 - **Determinism:** engine uses `Math.random`; tests seed it by overriding `Math.random`. Keep all randomness going through `R()`/`Math.random`.
 - **Balance targets (keep unless intentionally retuning):** ~15-19% game win rate for the default squad, ~10-11 PPG, Match Point activating around Finals games 4-6. Passive/Hard-Zone were nerfed on purpose; Safe Edge gear cap 62%; champion abilities scaled by `PK/ABF/CDT` after an early version was far too strong (23% wins/14 PPG at full strength). Re-run `npm test` and a 200+ match win-rate sweep after any engine change.
@@ -164,10 +168,10 @@ Prep entry: `{d: drill key|"none", f: form 30-100, ch: champion id|null}`.
 
 **Built and headless-verified (tests pass):** live 20-squad sim; rings; landmarks and kill-feed locations; champions/abilities/comfort; drills/form/overcap; salary-cap draft and free agency; facilities and growth; prize and career; 3-slot saves with cache guard; ALGS bracket engine (parameterized by `h`); Full Season (splits, LCQ, 40-team GC, Season 2 rollover); Sim Manager Hub, Bracket Status Banner, 4-node season tracker, standings with Top 10 cut line, Stage/Finals vs All-Stage points, Bids view.
 
-**NOT verified:** the React UI has never been exercised in a real browser by an automated test — only the engine/state logic via Node. Visual layout, touch targets, minimap label crowding and safe-area behavior are unchecked.
+**Browser-verified (v0.7.1 at 390x844):** menu -> setup -> draft -> prep (scrolled & sticky Hub) -> live sim -> post-match report -> bracket (`Our Lobby`, `Group B`, `All 40`, post-LCQ `Bids`) -> career -> off-season -> Season 2 rollover with zero console errors or horizontal overflow. No automated Playwright suite in `npm test` yet; physical-device safe-area insets and Off-Season DNQ UI rendering remain untested in a browser (logic/copy verified in code & `v071.case.js`).
 
 **Known issues / edge cases**
-1. Several report strings are hard-coded to 20 squads or old modes ("Circuit rank #x of 20", "of 40"); wrong for 10/14/15-squad lobbies.
+1. (Fixed in v0.7.1) Report/bracket copy now reads lobby and bracket size.
 2. Standings modal / bracket tab can show the previous stage's table until the first game of the new stage (it is labelled "Completed: ..." but is easy to misread).
 3. Regional qualification is too easy: 10 of 30 orgs qualify and the test squads reached the GC in almost every seed.
 4. Match Point can activate early (avg ~Finals game 4-5) because the player's squad scores fast; target is games 5-7.
